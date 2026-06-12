@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>토마토월드컵26 - TOMATO WORLD CUP '26</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#000; font-family:'Courier New', monospace; }
+  #game-canvas { display:block; width:100%; height:100%; outline:none; }
+
+  /* ---------- 공통 오버레이 ---------- */
+  .overlay {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; z-index:10;
+    background:radial-gradient(ellipse at center, #003a8c 0%, #001540 70%, #000a20 100%);
+  }
+  .hidden { display:none !important; }
+
+  .title-logo {
+    font-size:64px; font-weight:900; letter-spacing:4px; text-align:center;
+    color:#ffe14d;
+    text-shadow: 4px 4px 0 #c8102e, 8px 8px 0 #001540, 0 0 30px rgba(255,225,77,.5);
+    margin-bottom:4px; line-height:1.05;
+  }
+  .title-sub {
+    font-size:26px; color:#fff; letter-spacing:12px; font-weight:bold;
+    text-shadow:2px 2px 0 #c8102e; margin-bottom:40px;
+  }
+  .menu { display:flex; flex-direction:column; gap:14px; align-items:center; }
+  .menu-btn {
+    width:340px; padding:14px 0; font-family:inherit; font-size:20px; font-weight:bold;
+    color:#fff; background:linear-gradient(180deg,#1660d0,#0a3d8f);
+    border:3px solid #ffe14d; border-radius:6px; cursor:pointer; letter-spacing:2px;
+    text-shadow:1px 1px 0 #000; transition:transform .08s;
+  }
+  .menu-btn:hover { transform:scale(1.05); background:linear-gradient(180deg,#2a7af0,#1255b8); }
+  .menu-btn:active { transform:scale(.97); }
+  .menu-btn.red { background:linear-gradient(180deg,#d62839,#8f1020); }
+  .menu-btn.red:hover { background:linear-gradient(180deg,#f04050,#b81830); }
+
+  .panel-title { font-size:34px; color:#ffe14d; font-weight:900; letter-spacing:3px; text-shadow:3px 3px 0 #c8102e; margin-bottom:30px; }
+
+  /* ---------- 팀 선택 ---------- */
+  .team-grid { display:grid; grid-template-columns:repeat(4,150px); gap:16px; margin-bottom:30px; }
+  .team-card {
+    height:120px; border:3px solid #5a7ab0; border-radius:8px; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    background:rgba(0,20,60,.6); transition:all .1s; color:#fff; font-weight:bold; font-size:15px; letter-spacing:1px;
+  }
+  .team-card:hover { border-color:#ffe14d; transform:scale(1.06); }
+  .team-card.selected { border-color:#ffe14d; background:rgba(200,16,46,.45); box-shadow:0 0 18px rgba(255,225,77,.6); }
+  .team-flag { width:64px; height:42px; border:1px solid #fff3; border-radius:3px; }
+
+  /* ---------- 온라인 ---------- */
+  .code-display {
+    font-size:72px; color:#ffe14d; font-weight:900; letter-spacing:18px;
+    text-shadow:4px 4px 0 #c8102e; margin:18px 0 8px 0;
+  }
+  .code-input {
+    width:280px; padding:14px; font-family:inherit; font-size:40px; text-align:center; letter-spacing:12px;
+    background:#001030; color:#ffe14d; border:3px solid #ffe14d; border-radius:6px; outline:none; font-weight:900;
+  }
+  .info-text { color:#9fc0ff; font-size:16px; margin:14px 0; text-align:center; line-height:1.7; letter-spacing:1px; }
+  .err-text { color:#ff6b6b; font-size:17px; font-weight:bold; min-height:24px; margin-top:10px; }
+  .blink { animation:blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; inset:0; z-index:5; pointer-events:none; display:none; }
+  #scoreboard {
+    position:absolute; top:14px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:0; font-weight:900;
+    border:3px solid #ffe14d; border-radius:8px; overflow:hidden;
+    box-shadow:0 4px 16px rgba(0,0,0,.6);
+  }
+  .sb-team { padding:8px 18px; font-size:20px; color:#fff; text-shadow:1px 1px 0 #000; letter-spacing:1px; min-width:120px; text-align:center; }
+  .sb-score { padding:8px 16px; font-size:30px; color:#ffe14d; background:#001030; min-width:54px; text-align:center; }
+  #sb-time { padding:8px 14px; font-size:22px; color:#fff; background:#c8102e; letter-spacing:1px; }
+  #half-label { position:absolute; top:78px; left:50%; transform:translateX(-50%); color:#ffe14d; font-size:15px; font-weight:bold; letter-spacing:2px; text-shadow:1px 1px 0 #000; }
+
+  #power-wrap {
+    position:absolute; bottom:36px; left:50%; transform:translateX(-50%);
+    width:300px; height:22px; border:3px solid #fff; border-radius:11px; background:rgba(0,0,0,.55); display:none;
+  }
+  #power-bar { height:100%; width:0%; border-radius:8px; background:linear-gradient(90deg,#2ecc71,#f1c40f,#e74c3c); transition:none; }
+
+  #announce {
+    position:absolute; top:42%; left:50%; transform:translate(-50%,-50%);
+    font-size:70px; font-weight:900; color:#ffe14d; letter-spacing:6px;
+    text-shadow:5px 5px 0 #c8102e, 0 0 40px rgba(255,225,77,.8);
+    display:none; text-align:center; white-space:nowrap;
+  }
+  #announce.show { display:block; animation:zoomIn .35s ease-out; }
+  @keyframes zoomIn { from { transform:translate(-50%,-50%) scale(2.4); opacity:0; } to { transform:translate(-50%,-50%) scale(1); opacity:1; } }
+
+  #controls-hint {
+    position:absolute; bottom:10px; right:14px; color:#fffa; font-size:12px; text-align:right; line-height:1.6;
+    text-shadow:1px 1px 0 #000; letter-spacing:.5px;
+  }
+  #net-status { position:absolute; top:14px; left:14px; color:#7fffa0; font-size:13px; font-weight:bold; text-shadow:1px 1px 0 #000; }
+
+  /* ---------- 경기 종료 ---------- */
+  #result-panel .panel-title { margin-bottom:10px; }
+  #result-score { font-size:56px; color:#fff; font-weight:900; margin:20px 0 36px 0; letter-spacing:4px; text-shadow:3px 3px 0 #c8102e; }
+
+  .back-link { margin-top:26px; color:#9fc0ff; cursor:pointer; font-size:15px; letter-spacing:1px; pointer-events:auto; }
+  .back-link:hover { color:#ffe14d; }
+  .copyright { position:absolute; bottom:16px; color:#5a7ab0; font-size:12px; letter-spacing:2px; }
+</style>
+</head>
+<body>
+<canvas id="game-canvas" tabindex="0"></canvas>
+
+<!-- ============ 메인 메뉴 ============ -->
+<div id="menu-main" class="overlay">
+  <div class="title-logo">TOMATO<br>WORLD CUP &#39;26</div>
+  <div class="title-sub">토마토 월드컵 26</div>
+  <div class="menu">
+    <button class="menu-btn" id="btn-single">혼자 하기 (VS CPU)</button>
+    <button class="menu-btn red" id="btn-create">온라인 - 방 만들기</button>
+    <button class="menu-btn red" id="btn-join">온라인 - 코드 입력</button>
+  </div>
+  <div class="copyright">FAN-MADE 3D REMAKE</div>
+</div>
+
+<!-- ============ 팀 선택 ============ -->
+<div id="menu-team" class="overlay hidden">
+  <div class="panel-title" id="team-title">팀을 선택하세요</div>
+  <div class="team-grid" id="team-grid"></div>
+  <button class="menu-btn" id="btn-team-ok" disabled style="opacity:.5">결정!</button>
+  <div class="back-link" id="team-back">&larr; 뒤로</div>
+</div>
+
+<!-- ============ 방 만들기 (대기) ============ -->
+<div id="menu-host" class="overlay hidden">
+  <div class="panel-title">방 코드</div>
+  <div class="code-display" id="room-code">----</div>
+  <div class="info-text">친구에게 이 코드를 알려주세요.<br>상대가 입장하면 자동으로 시작됩니다.</div>
+  <div class="info-text blink" style="color:#ffe14d">상대 대기 중...</div>
+  <div class="back-link" id="host-back">&larr; 취소</div>
+</div>
+
+<!-- ============ 코드 입력 ============ -->
+<div id="menu-join" class="overlay hidden">
+  <div class="panel-title">코드 입력</div>
+  <input class="code-input" id="join-code" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="0000">
+  <div class="err-text" id="join-err"></div>
+  <button class="menu-btn" id="btn-join-go" style="margin-top:10px">입장!</button>
+  <div class="back-link" id="join-back">&larr; 뒤로</div>
+</div>
+
+<!-- ============ 경기 종료 ============ -->
+<div id="result-panel" class="overlay hidden">
+  <div class="panel-title" id="result-title">경기 종료</div>
+  <div id="result-score">0 - 0</div>
+  <button class="menu-btn" id="btn-rematch">다시 하기</button>
+  <button class="menu-btn red" id="btn-to-menu" style="margin-top:8px">메인 메뉴</button>
+</div>
+
+<!-- ============ HUD ============ -->
+<div id="hud">
+  <div id="scoreboard">
+    <div class="sb-team" id="sb-home" style="background:#c8102e">KOR</div>
+    <div class="sb-score" id="sb-score-home">0</div>
+    <div id="sb-time">00:00</div>
+    <div class="sb-score" id="sb-score-away">0</div>
+    <div class="sb-team" id="sb-away" style="background:#1660d0">BRA</div>
+  </div>
+  <div id="half-label">전반전</div>
+  <div id="power-wrap"><div id="power-bar"></div></div>
+  <div id="announce"></div>
+  <div id="net-status"></div>
+  <div id="controls-hint">
+    이동: 방향키/WASD &nbsp;|&nbsp; Z: 패스/태클 &nbsp;|&nbsp; X(누르고있기): 슛 차지<br>
+    공중에 뜬 공: 방향키 좌우 = <b>바나나킥(휘어차기)</b> &nbsp;|&nbsp; 풀차지 = <b>필살 슛</b> &nbsp;|&nbsp; Shift: 대시
+  </div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="net.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
